@@ -76,15 +76,19 @@ mongoose
     process.exit(1);
   });
 
-// Basic health check route (no business logic yet)
+// Basic health check route (omit internal DB details in production)
 app.get('/health', (req, res) => {
+  const healthData = process.env.NODE_ENV === 'production'
+    ? { status: 'ok' }
+    : {
+        status: 'ok',
+        dbMode,
+        dbName: mongoose.connection.name || dbName,
+      };
+
   return res.status(200).json({
     success: true,
-    data: {
-      status: 'ok',
-      dbMode,
-      dbName: mongoose.connection.name || dbName,
-    },
+    data: healthData,
     message: 'Server is running',
   });
 });

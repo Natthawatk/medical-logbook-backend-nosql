@@ -1,6 +1,6 @@
-# Medical Logbook — Backend API
+# Medical Logbook — Backend API (NoSQL / MongoDB)
 
-Backend REST API for the **Medical Logbook** clinical training management platform, built with **Node.js**, **Express**, and **MongoDB (Mongoose)**.
+NoSQL (**MongoDB + Mongoose**) Backend REST API for the **Medical Logbook** clinical training management platform, built with **Node.js** and **Express**.
 
 ---
 
@@ -8,7 +8,7 @@ Backend REST API for the **Medical Logbook** clinical training management platfo
 
 * **Runtime & Framework:** Node.js, Express (`^4.21.2`)
 * **Database:** MongoDB + Mongoose (`^8.6.0`)
-* **Authentication & Security:** JWT (`jsonwebtoken`), `bcryptjs`, `google-auth-library`, custom HTTP security headers, NoSQL operator sanitization (`stripDangerousKeys`), rate limiting, account lockout
+* **Authentication & Security:** JWT (`jsonwebtoken`), `bcryptjs`, `google-auth-library`, custom HTTP security headers, NoSQL operator sanitization (`stripDangerousKeys`), rate limiting, progressive login delay & silent admin alerts
 * **Notifications:** In-app notifications, browser **Web Push** (`web-push` with VAPID + `PushConfig`/`PushSubscription`), background backlog & attendance monitor
 * **Import / Export:** `exceljs`, `multer`, `csv-parser`, `strip-bom-stream` (with spreadsheet formula-injection neutralization)
 * **Email / OTP:** Gmail API (`googleapis`), `nodemailer`, `resend`
@@ -18,7 +18,7 @@ Backend REST API for the **Medical Logbook** clinical training management platfo
 ## Core Capabilities
 
 ### Role-Based Access Control (4 Roles)
-* `student`: GPS shift check-in/check-out, logbook case submission, personal dashboard & progress stats.
+* `student`: GPS shift check-in, logbook case submission, personal dashboard & progress stats.
 * `preceptor`: Individual preceptor & ward shared central account (`is_shared_account`), case evaluation (`0-4` / `Pass/Fail`), shift verification, on-site verifier tracking.
 * `course_instructor`: Scoped management of assigned courses, procedures, linked locations/central preceptors, course-level student/preceptor accounts, Excel import, progress tracking.
 * `admin`: Full system administration, instructor/admin account management, term rollover, active-admin safeguard, security & operational alerts.
@@ -26,7 +26,7 @@ Backend REST API for the **Medical Logbook** clinical training management platfo
 ### Security & Password Policy
 * **Strict Password Policy** (`utils/passwordPolicy.js`): Minimum 8 characters (max 128), requires uppercase (`A-Z`), lowercase (`a-z`), digit (`0-9`), and special character; rejects spaces, common weak passwords, repeated character runs (`>= 4`), and passwords containing the user's email or student ID.
 * **Secure Initial Passwords:** Omitting a password during user creation, bulk import, or central preceptor creation never falls back to a static weak password—it generates a unique 12-character cryptographically random strong password (`crypto.randomInt`) returned once in the API response, and enforces `must_change_password: true` on first login for personal accounts.
-* **Brute-Force Protection:** Locks accounts for 15 minutes after 5 consecutive failed logins and notifies admins.
+* **Brute-Force Protection:** Applies progressive response delays on consecutive failed logins, per-IP rate limiting, and sends silent security alerts to admins after 5 consecutive failures without locking out legitimate users.
 * **Data Integrity:** Dependency checks before deleting courses/procedures/locations/users with existing records; immutable user roles; last active admin protection.
 
 ### Performance & Test/Prod Database Separation
@@ -44,7 +44,6 @@ back-end/
 ├── middlewares/     # JWT auth, role authorization, security headers, sanitization, rate limiters
 ├── models/          # Mongoose schemas (User, Course, Procedure, Location, Shift, LogbookCase, Notification, PushConfig, PushSubscription, OTP, ...)
 ├── routes/          # Express route definitions
-├── scripts/         # Database maintenance utilities (separateDatabases.js)
 ├── services/        # Business logic (centralPreceptorService, dashboardCacheService, webPushService, preceptorProgressService, ...)
 ├── utils/           # Helpers (passwordPolicy.js, authToken.js, scoreUtils.js)
 ├── Dockerfile
@@ -94,17 +93,11 @@ cp .env.example .env
 # Development (nodemon + Test DB)
 npm run dev
 
-# Development pointing explicitly at Production DB
-npm run dev:prod-db
-
 # Standard start
 npm start
 
 # Production start (sets NODE_ENV=production and DB_MODE=prod)
 npm run start:prod
-
-# Separate source DB into clean Test and Admin-only Prod DBs
-npm run db:separate
 ```
 
 ---
@@ -113,13 +106,13 @@ npm run db:separate
 
 | Mount Path | Responsibility |
 | --- | --- |
-| `GET /health` | Server health, active `dbMode`, and connected `dbName` |
+| `GET /health` | Server health (includes active `dbMode` and `dbName` in non-production environments) |
 | `/api/auth` | Login, Google OAuth login, OTP password reset, session refresh |
 | `/api/users` | Profile (`/me`, `/profile`), user CRUD, bulk update, Excel template & CSV/XLSX import |
 | `/api/courses` | Course CRUD, term rollover, members, locations & context |
 | `/api/procedures` | Procedure definitions & custom case form structures |
 | `/api/locations` | Clinical training sites, GPS radius, central preceptors & saved verifiers |
-| `/api/shifts` | GPS check-in/check-out, shift verification, shift history & updates |
+| `/api/shifts` | GPS shift check-in, shift verification, shift history & updates |
 | `/api/logbook-cases` | Logbook case submission, evaluation, student case history |
 | `/api/dashboard` | Role dashboards (`student`, `preceptor`, `instructor`, `admin`), progress detail, course skills stats, Excel exports |
 | `/api/notifications` | In-app notifications, category preferences, Web Push VAPID key, subscribe/unsubscribe & `/push-test` |

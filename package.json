@@ -1,14 +1,12 @@
 {
-  "name": "medical-logbook-backend",
+  "name": "medical-logbook-backend-nosql",
   "version": "1.0.0",
-  "description": "Backend API for the Medical Logbook system (Express + MongoDB + Mongoose).",
+  "description": "NoSQL (MongoDB + Mongoose) Backend API for the Medical Logbook system (Express).",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
     "start:prod": "node -e \"process.env.NODE_ENV='production'; process.env.DB_MODE='prod'; require('./server.js')\"",
-    "dev": "nodemon --delay 5 server.js",
-    "dev:prod-db": "node -e \"process.env.DB_MODE='prod'; require('./server.js')\"",
-    "db:separate": "node scripts/separateDatabases.js"
+    "dev": "nodemon --delay 5 server.js"
   },
   "keywords": [
     "express",
